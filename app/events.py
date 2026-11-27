@@ -2,6 +2,8 @@ from datetime import datetime, timezone
 
 from typing import Protocol
 
+import structlog
+
 from app.models import AlertResponse
 
 
@@ -18,3 +20,4 @@ def create_offline_alert(repository: AlertRepository, device_id: str) -> None:
             timestamp=datetime.now(timezone.utc),
         )
     )
+    structlog.get_logger("netpulse.events").info("offline_alert_created", device_id=device_id)

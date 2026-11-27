@@ -31,10 +31,8 @@ class MySqlDeviceRepository:
         )
         self.session.add(row)
         try:
-            self.session.commit()
-            self.session.refresh(row)
+            self.session.flush()
         except IntegrityError as error:
-            self.session.rollback()
             raise DeviceAlreadyExistsError(f"Device {device.device_id} already exists") from error
         return self._device_response(row)
 
@@ -51,12 +49,7 @@ class MySqlDeviceRepository:
         if row is None:
             raise LookupError(device_id)
         row.status = status
-        try:
-            self.session.commit()
-            self.session.refresh(row)
-        except IntegrityError:
-            self.session.rollback()
-            raise
+        self.session.flush()
         return self._device_response(row)
 
     def save_alert(self, alert: AlertResponse) -> None:
@@ -66,11 +59,7 @@ class MySqlDeviceRepository:
             timestamp=alert.timestamp,
         )
         self.session.add(row)
-        try:
-            self.session.commit()
-        except IntegrityError:
-            self.session.rollback()
-            raise
+        self.session.flush()
 
     def list_alerts(self) -> list[AlertResponse]:
         rows = self.session.scalars(select(Alert).order_by(Alert.id)).all()

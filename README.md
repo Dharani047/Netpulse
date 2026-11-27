@@ -1,6 +1,6 @@
 # NetPulse
 
-A small FastAPI network-monitoring architecture exercise. It does not ping devices or persist data.
+A FastAPI network-monitoring architecture exercise with in-memory and SQL database backends. Device probes are simulated and do not contact devices.
 
 ## Setup and start
 
@@ -31,7 +31,13 @@ Restart the server for a clean state, then use **Try it out** on `POST /devices`
 
 Expect 201. For `PATCH /devices/{device_id}/status`, enter `RTR-101` and submit `{"status": "offline"}` twice; both responses should be 200. `GET /alerts` then returns exactly one alert. Registering the same ID again returns 409. Invalid fields return 422 and missing devices return 404.
 
-All data is held in one process and disappears when it restarts. Multiple server workers do not share state.
+The default in-memory backend holds data in one process and loses it on restart. Multiple workers do not share that state.
+
+`GET /devices/summary` reports device counts and sorted unique types. `GET /devices/{device_id}/probe` performs a simulated check without changing the device or creating an alert. Compare sequential and concurrent simulated probes with:
+
+```bash
+python -m examples.async_probe_demo
+```
 
 ## MySQL and Alembic
 
@@ -45,7 +51,6 @@ mysql -u root -p -e "CREATE DATABASE netpulse_db CHARACTER SET utf8mb4; CREATE U
 Update `.env` if credentials differ. Apply and inspect migrations:
 
 ```bash
-alembic revision --autogenerate -m "create devices and alerts tables"
 alembic upgrade head
 alembic current
 alembic downgrade -1
@@ -66,10 +71,25 @@ REPOSITORY_BACKEND=mysql uvicorn app.main:app --reload
 
 Test the same `/devices`, `/devices/{device_id}/status`, and `/alerts` flow as Swagger. Rows remain in MySQL across uvicorn restarts.
 
+For a local SQLite database instead, set the database URL for migrations and the API:
+
+```bash
+export DATABASE_URL=sqlite:///./netpulse.db
+export REPOSITORY_BACKEND=sqlite
+alembic upgrade head
+uvicorn app.main:app --reload
+```
+
+`DATABASE_URL` takes precedence over the individual `MYSQL_*` settings. Database files and local environment files are ignored by Git.
+
+## Request tracing
+
+Responses include an `X-Request-ID`. A supplied ID containing up to 64 letters, digits, underscores, or hyphens is retained; otherwise a new ID is generated. JSON logs include request IDs and mask sensitive fields. Do not log request bodies, passwords, tokens, or database URLs.
+
 ## Tests and architecture
 
 ```bash
 python -m pytest -q
 ```
 
-Routes validate requests and translate errors into HTTP responses. The service enforces business rules and detects transitions. The repository owns in-memory device and alert storage; the event function creates and saves an offline alert. These layers run as one deployable modular monolith, not separate services. A future database repository can implement the same methods and be injected into `DeviceService`, leaving its business rules unchanged; a real persistent implementation would also need appropriate transaction and concurrency handling.
+Routes validate requests and translate errors into HTTP responses. The service enforces business rules and detects transitions. Repositories implement a shared contract for device and alert storage; the event function creates an offline alert. Database sessions commit once per successful request and roll back on failure. These layers run as one deployable modular monolith, not separate services.
