@@ -1,10 +1,16 @@
 from datetime import datetime, timezone
 
+from typing import Protocol
+
 from app.models import AlertResponse
-from app.repositories.device_repository import InMemoryDeviceRepository
 
 
-def create_offline_alert(repository: InMemoryDeviceRepository, device_id: str) -> None:
+class AlertRepository(Protocol):
+    def save_alert(self, alert: AlertResponse) -> None:
+        ...
+
+
+def create_offline_alert(repository: AlertRepository, device_id: str) -> None:
     repository.save_alert(
         AlertResponse(
             device_id=device_id,

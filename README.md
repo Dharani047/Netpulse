@@ -33,6 +33,39 @@ Expect 201. For `PATCH /devices/{device_id}/status`, enter `RTR-101` and submit 
 
 All data is held in one process and disappears when it restarts. Multiple server workers do not share state.
 
+## MySQL and Alembic
+
+Copy `.env.example` to `.env`, create the database and user, and set `REPOSITORY_BACKEND=mysql`:
+
+```bash
+cp .env.example .env
+mysql -u root -p -e "CREATE DATABASE netpulse_db CHARACTER SET utf8mb4; CREATE USER 'netpulse_user'@'localhost' IDENTIFIED BY 'change_me'; GRANT ALL PRIVILEGES ON netpulse_db.* TO 'netpulse_user'@'localhost';"
+```
+
+Update `.env` if credentials differ. Apply and inspect migrations:
+
+```bash
+alembic revision --autogenerate -m "create devices and alerts tables"
+alembic upgrade head
+alembic current
+alembic downgrade -1
+alembic upgrade head
+```
+
+The included revisions already create `devices` and `alerts`, then add the optional `location` column to `devices`. To render SQL without connecting to MySQL:
+
+```bash
+alembic upgrade head --sql
+```
+
+Start the persistent API with:
+
+```bash
+REPOSITORY_BACKEND=mysql uvicorn app.main:app --reload
+```
+
+Test the same `/devices`, `/devices/{device_id}/status`, and `/alerts` flow as Swagger. Rows remain in MySQL across uvicorn restarts.
+
 ## Tests and architecture
 
 ```bash
