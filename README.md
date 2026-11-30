@@ -39,6 +39,12 @@ The default in-memory backend holds data in one process and loses it on restart.
 python -m examples.async_probe_demo
 ```
 
+## MongoDB
+
+Install the requirements, copy `.env.example` to `.env`, ensure MongoDB is reachable at `MONGODB_URI`, and set `REPOSITORY_BACKEND=mongo`. Configure `MONGODB_DB_NAME`, `DEVICES_COLLECTION`, and `ALERTS_COLLECTION` as needed, then start the app with `uvicorn app.main:app --reload`. Startup creates the collections and indexes idempotently; the unique device index prevents duplicate IDs, and alerts are indexed by device and timestamp. The MongoClient is closed during application shutdown.
+
+MongoDB stores device IP addresses as strings and alert timestamps as BSON dates. The optional `location` field defaults to `None` when reading older documents. See [migrations/MangoDB/README.md](migrations/MangoDB/README.md) for index verification and the document shape.
+
 ## MySQL and Alembic
 
 Copy `.env.example` to `.env`, create the database and user, and set `REPOSITORY_BACKEND=mysql`:

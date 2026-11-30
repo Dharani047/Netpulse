@@ -57,6 +57,12 @@ def test_repository_duplicate_and_offline_transition(service, device):
     assert service.list_alerts()[0].device_id == "RTR-101"
 
 
+def test_optional_location_round_trips(service, device):
+    service.register(device.model_copy(update={"location": "North wing"}))
+
+    assert service.get("RTR-101").location == "North wing"
+
+
 def test_request_rolls_back_status_when_alert_fails(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{tmp_path / 'test.db'}")
     Base.metadata.create_all(engine)
